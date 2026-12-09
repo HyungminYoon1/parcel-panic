@@ -1,14 +1,12 @@
 # PARCEL PANIC — 컨베이어 대작전
 
-2026-10-13 로컬 개선: 투입구별 실제 대기 주문과 방향·버퍼 비교 과제를 추가했습니다. 리플레이 회전은 정수 좌표만 허용하며 정상 기록의 규칙·점수는 유지합니다. [검증과 한계](docs/verification.md) · [과제 근거](docs/provenance.md).
-
 벨트와 처리기를 배치해 주문을 제시간에 출고하는 물류 퍼즐입니다.
 
 [게임 실행](https://hyungminyoon1.github.io/parcel-panic/) · [WEB LAB](https://hyungminyoon1.github.io/web-lab/) · [소스](https://github.com/HyungminYoon1/parcel-panic)
 
 ## 게임
 
-기본 연습, 기존 계약 1–12, 검수·포장 계약 13, 재검수 최종 계약 14. 기존 캠페인의 지도·주문·마감은 보존합니다.
+기본 연습에서 투입구별 대기 주문을 보고 분류기를 배치하세요. 연습 다음에는 14개 계약 중 하나를 골라 진행할 수 있습니다. 13번은 검수·포장, 14번은 재검수까지 필요한 계약입니다.
 
 - 벨트 1원, FIFO 버퍼 3원/3개, 문자 분류기 4원. R 직진·B 우회전·G 좌회전.
 - 처리기 4원: 지정 칸의 공정을 정해진 박자만큼 수행합니다. 공정 분기기 4원: 다음 공정이 수선이면 우회전, 나머지는 직진.
@@ -55,12 +53,10 @@ npm run check
 node tools/benchmark-ranked.mjs
 ```
 
-개발 서버는 127.0.0.1에서 dist만 제공합니다. 기존 23개를 유지한 42개 테스트는 기존 출고 순서/시간, 순서별 공정·검수기 재방문, 실제 실패, 입력 리플레이·제한, 저장 손상/거부/복원과 다른 앱 요약 보존을 검증합니다.
+개발 서버는 `127.0.0.1`에서 `dist`만 제공합니다. 테스트는 출고 순서와 마감 시간, 재검수, 명령 재생, 저장 실패·복원과 다른 앱의 완료 기록 보존을 검사합니다.
 
 새 계약 합법 모델 해답: 연습 15박자/2건, 13번 83박자/12건, 14번 142박자/24건/49원/1457점. 복귀 버퍼 하나를 벨트로 바꾼 별도 합법 해답은 47원/1487점입니다. 해답은 공개 게임이 import하지 않는 `tools/advanced-witnesses.mjs`에만 둡니다.
 
-이번 변경의 브라우저 E2E·스크린샷·공개 배포는 메인 통합 담당자가 검증합니다. 기존 브라우저 기록은 이전 버전의 증거입니다. 실제 모바일 하드웨어·사람의 난도/재미·Worker CPU 제한 충족은 미검증입니다.
-
-[구조](architecture.md) · [요구사항](requirements.md) · [결정](docs/decisions.md) · [검증](docs/verification.md) · [인계](docs/implementation-handoff.md)
+[구조](architecture.md) · [요구사항](requirements.md) · [결정](docs/decisions.md) · [검증](docs/verification.md) · [과제 설계 근거](docs/provenance.md)
 
 UTF-8 without BOM / CRLF.
