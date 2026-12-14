@@ -3,13 +3,14 @@ import {starterLayout,editLayout,createRun,step,report,layoutCost,key,HISTORY_LI
 import {paint,cellAt,iso} from "./render.js";
 import {newReplay,appendAction,exportReplay,RUN_LIMIT} from "./replay.js";
 import {emptySave,saveLayout,recordCompletion,completedCount} from "./save-model.js";
-import {loadSave,persistSave,clearSave} from "./storage.js";
+import {openDesigns,SAVE_KEY,clearSave} from "./storage.js";
 import {syncProgress,clearProgress} from "./progress.js";
 import {rankingDefinition,MAX_ACTIONS,MAX_PAYLOAD_BYTES} from "./ranked.js";
 import {mountRanking} from "./ranking-client.js";
 import {objective,tutorialStep,recovery,VISUAL_DIRECTIONS,DIRECTION_NAMES} from './instructions.js';
 const $=id=>document.getElementById(id),board=$("board"),ctx=board.getContext("2d"),viewport=$("board-scroll");
-let save=loadSave()??emptySave(),id=save.current,layout=save.entries[id]?.layout??starterLayout(id);
+const designs=openDesigns();
+let save=designs.initial??emptySave(),id=save.current,layout=save.entries[id]?.layout??starterLayout(id);
 let assisted=save.entries[id]?.assisted??id===0,mode="independent",capture=newReplay(id,layout,mode,assisted),starts=0;
 let resultDismissed=false;
 let pointerMode='select';
@@ -23,10 +24,30 @@ function log(action){
  try{if(action.type==="start"&&++starts>RUN_LIMIT||mode==="ranked"&&capture.actions.length>=MAX_ACTIONS)throw new RangeError("운행 기록 한도");capture=appendAction(capture,action);if(mode==="ranked"&&new TextEncoder().encode(JSON.stringify(capture.actions)).length>MAX_PAYLOAD_BYTES)throw new RangeError("기록 크기 한도");}
  catch{capture=null;status("기록 한도에 도달했습니다. 새 도전으로 기록을 시작하세요.");}
 }
-function autosave(){
- save=saveLayout(save,id,layout,assisted);
- const ok=persistSave(save);text("save-status",ok?"기기에 저장됨":"저장 불가 · 이 화면에서만 유지");
- if(ok&&!syncProgress(completedCount(save),14))text("save-status","기기에 저장됨 · 갤러리 동기화 실패");
+function withDesignLock(action){
+ const locks=globalThis.navigator?.locks;
+ if(!locks)return action();
+ return locks.request(SAVE_KEY,action).catch(()=>text("save-status","저장 불가 · 이 화면에서만 유지"));
+}
+let revision=0;
+function autosave(win){
+ const current=++revision,contract=id,plan=layout,helped=assisted;
+ save=saveLayout(win?recordCompletion(save,win):save,id,layout,assisted);
+ text("save-status","저장 중…");
+ withDesignLock(()=>{
+  const result=designs.save(contract,plan,helped,win);
+  if(!result.ok){
+   text("save-status",result.conflict?"다른 탭에서 설계 변경 · 자동 저장 중단 · 복원으로 최신 설계 열기":"저장 불가 · 이 화면에서만 유지");
+   return;
+  }
+  const synced=syncProgress(completedCount(result.save),14);
+  if(revision===current){
+   const changed=save.entries[id]?.best?.score!==result.save.entries[id]?.best?.score||completedCount(save)!==completedCount(result.save);
+   save=result.save;
+   text("save-status",synced?"기기에 저장됨":"기기에 저장됨 · 갤러리 동기화 실패");
+   if(changed)update();
+  }
+ });
 }
 function pause(message){running=false;cancelAnimationFrame(frame);frame=0;drag=false;down=null;progress=1;if(message)status(message);update();draw();}
 function edit(command,action={type:"edit",command}){
@@ -47,7 +68,7 @@ function advance(){
  state=step(state);log({type:"tick"});
  if(state.status!=="running"){
   running=false;cancelAnimationFrame(frame);frame=0;
-  if(state.status==="won"&&capture){save=recordCompletion(save,capture);autosave();}
+  if(state.status==="won"&&capture)autosave(structuredClone(capture));
   status(state.reason);
  }
  progress=running?0:1;update();draw();if(state.status!=="running")$("result-title").focus({preventScroll:true});
@@ -166,11 +187,18 @@ $("place").addEventListener("click",place);for(const b of document.querySelector
 $("fit").addEventListener("click",()=>setZoom(1));$("zoom-in").addEventListener("click",()=>setZoom(zoom+.5));$("zoom-out").addEventListener("click",()=>setZoom(zoom-.5));
 $("pan").addEventListener("click",()=>{pan=!pan;$("pan").setAttribute("aria-pressed",String(pan));board.classList.toggle("panning",pan);});
 globalThis.addEventListener("resize",()=>setZoom(zoom));
-$("restore").addEventListener("click",()=>{const restored=loadSave();if(!restored){status("복원할 저장이 없습니다.");return;}save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");});
+$("restore").addEventListener("click",()=>withDesignLock(()=>{
+ const restored=designs.read();
+ if(!restored){status("복원할 저장이 없습니다.");return;}
+ save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");
+}));
 $("delete-save").addEventListener("click",()=>{
  pause();if(!confirm("이 게임의 설계와 독립 기록을 삭제할까요?"))return;
- if(!clearSave()){status("저장소에 접근할 수 없어 삭제하지 못했습니다.");return;}
- const shared=clearProgress();save=emptySave();choose(0,{fresh:true,persist:false});text("save-status",shared?"저장 삭제됨":"설계 삭제됨 · 갤러리 요약 삭제 실패");
+ withDesignLock(()=>{
+  if(!clearSave()){status("저장소에 접근할 수 없어 삭제하지 못했습니다.");return;}
+  designs.read();
+  const shared=clearProgress();save=emptySave();choose(0,{fresh:true,persist:false});text("save-status",shared?"저장 삭제됨":"설계 삭제됨 · 갤러리 요약 삭제 실패");
+ });
 });
 function downloadReplay(){
  pause();if(!capture)return;try{const raw=exportReplay(capture),url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=node("a");a.href=url;a.download="parcel-replay-"+id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status("실제 입력 리플레이 저장됨");}catch{status("리플레이 검증 실패");}
