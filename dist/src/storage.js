@@ -44,5 +44,5 @@ export function openDesigns(device){
    return {ok:true,save:next};
   }catch{return {ok:false};}
  }
- return {initial,read,save};
+ return {initial,read,save,readable:baseline!==undefined};
 }

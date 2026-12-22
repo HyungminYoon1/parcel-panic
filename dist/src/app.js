@@ -211,6 +211,7 @@ $("export").addEventListener("click",downloadReplay);$("result-export").addEvent
 for(const b of document.querySelectorAll("[data-close]"))b.addEventListener("click",()=>$(b.dataset.close).close());
 for(const dialog of document.querySelectorAll("dialog"))dialog.addEventListener("close",()=>{(focusReturn??board).focus({preventScroll:true});});
 document.addEventListener("keydown",event=>{
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
  if(event.isComposing||event.keyCode===229)return;
  if(document.querySelector("dialog[open]")||event.target!==board&&event.target!==document.body)return;
  const moves={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"};
@@ -220,7 +221,12 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause("일시정지");});globalThis.addEventListener("blur",()=>pause());
 globalThis.addEventListener("pagehide",()=>{running=false;cancelAnimationFrame(frame);drag=false;down=null;});
 if(id===0)cursor={x:6,y:3};
-text("save-status",save.entries[id]?"저장된 설계 · 운행 정지":"설계 변경 시 기기에 자동 저장");
+if (!designs.readable) {
+  $("save-warning").hidden = false;
+  text("save-status","저장 기록을 읽을 수 없습니다. 설계는 이 탭에서만 유지됩니다. 저장 권한을 확인하세요.");
+} else {
+  text("save-status",save.entries[id]?"저장된 설계 · 운행 정지":"설계 변경 시 기기에 자동 저장");
+}
 status(save.entries[id]?"저장된 설계 복원":id===0?'분류기를 선택하고 ↘ 방향으로 7열 4행에 설치하세요.':getLevel(id).brief);
 update();setZoom(1);draw();
 // Transport is separate from the actual command capture.
