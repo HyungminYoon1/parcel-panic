@@ -27,7 +27,10 @@ function log(action){
 function withDesignLock(action){
  const locks=globalThis.navigator?.locks;
  if(!locks)return action();
- return locks.request(SAVE_KEY,action).catch(()=>text("save-status","저장 불가 · 이 화면에서만 유지"));
+ return locks.request(SAVE_KEY,action).catch(()=>{
+   $("save-warning").hidden=false;
+   text("save-status","저장 불가 · 이 화면에서만 유지");
+ });
 }
 let revision=0;
 function autosave(win){
@@ -36,6 +39,7 @@ function autosave(win){
  text("save-status","저장 중…");
  withDesignLock(()=>{
   const result=designs.save(contract,plan,helped,win);
+  if(revision===current)$("save-warning").hidden=result.ok;
   if(!result.ok){
    text("save-status",result.conflict?"다른 탭에서 설계 변경 · 자동 저장 중단 · 복원으로 최신 설계 열기":"저장 불가 · 이 화면에서만 유지");
    return;
@@ -60,8 +64,8 @@ function edit(command,action={type:"edit",command}){
 }
 function place(){edit({...cursor,type:tool,dir});}
 function rotateExisting(){const p=layout[key(cursor)];if(p)edit({...p,dir:(p.dir+1)%4},{type:"rotate",x:p.x,y:p.y});else status("회전할 설비를 선택하세요.");}
-function undo(){if(state||!past.length)return;future.push(layout);layout=past.pop();log({type:"undo"});autosave();update();draw();}
-function redo(){if(state||!future.length)return;past.push(layout);layout=future.pop();log({type:"redo"});autosave();update();draw();}
+function undo(){if(state||!past.length)return;future.push(layout);layout=past.pop();log({type:"undo"});autosave();update();draw();status("변경 취소 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
+function redo(){if(state||!future.length)return;past.push(layout);layout=future.pop();log({type:"redo"});autosave();update();draw();status("변경 복구 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
 function reset(){if(mode==="ranked"){choose(14,{fresh:true,ranked:true});return;}pause();state=null;past=[];future=[];progress=1;log({type:"reset"});update();draw();status("같은 설비로 다시 설계합니다.");}
 function advance(){
  if(!state||state.status!=="running")return;
@@ -190,14 +194,14 @@ globalThis.addEventListener("resize",()=>setZoom(zoom));
 $("restore").addEventListener("click",()=>withDesignLock(()=>{
  const restored=designs.read();
  if(!restored){status("복원할 저장이 없습니다.");return;}
- save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");
+ $("save-warning").hidden=true;save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");
 }));
 $("delete-save").addEventListener("click",()=>{
  pause();if(!confirm("이 게임의 설계와 독립 기록을 삭제할까요?"))return;
  withDesignLock(()=>{
   if(!clearSave()){status("저장소에 접근할 수 없어 삭제하지 못했습니다.");return;}
   designs.read();
-  const shared=clearProgress();save=emptySave();choose(0,{fresh:true,persist:false});text("save-status",shared?"저장 삭제됨":"설계 삭제됨 · 갤러리 요약 삭제 실패");
+  $("save-warning").hidden=true;const shared=clearProgress();save=emptySave();choose(0,{fresh:true,persist:false});text("save-status",shared?"저장 삭제됨":"설계 삭제됨 · 갤러리 요약 삭제 실패");
  });
 });
 function downloadReplay(){
