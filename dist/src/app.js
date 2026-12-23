@@ -185,7 +185,14 @@ $("next").addEventListener("click",()=>choose(Math.min(14,id+1)));$("speed").add
 $("campaign").addEventListener("click",()=>showDialog("campaign-dialog"));$("help").addEventListener("click",()=>showDialog("help-dialog"));
 $("tutorial").addEventListener("click",()=>{choose(0,{fresh:true});$("help-dialog").close();});
 for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{choose(Number(button.dataset.practiceLevel));board.focus({preventScroll:true});});
-$("fresh").addEventListener("click",()=>choose(id,{fresh:true}));$("ranked").addEventListener("click",()=>choose(14,{fresh:true,ranked:true}));
+$("fresh").addEventListener("click",()=>{
+ const initial=starterLayout(id);
+ const changed=Object.keys(layout).length!==Object.keys(initial).length ||
+   Object.keys(layout).some(cell=>JSON.stringify(layout[cell])!==JSON.stringify(initial[cell]));
+ if(changed&&!confirm("편집한 설계를 지우고 새 도전을 시작할까요? 저장된 설계도 초기화됩니다."))return;
+ choose(id,{fresh:true});
+});
+$("ranked").addEventListener("click",()=>choose(14,{fresh:true,ranked:true}));
 $("hint").addEventListener("click",()=>{if(mode==="ranked")return;assisted=true;log({type:"assist"});$("hint-copy").hidden=false;text("hint-copy",id===0?'분류기를 고르고 ↘ 방향(다음 열 쪽)으로 7열 4행에 설치하세요.':getLevel(id).hint);autosave();update();});
 $("place").addEventListener("click",place);for(const b of document.querySelectorAll("[data-cursor]"))b.addEventListener("click",()=>moveCursor(b.dataset.cursor));
 $("fit").addEventListener("click",()=>setZoom(1));$("zoom-in").addEventListener("click",()=>setZoom(zoom+.5));$("zoom-out").addEventListener("click",()=>setZoom(zoom-.5));
