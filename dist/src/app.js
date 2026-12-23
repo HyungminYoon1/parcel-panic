@@ -175,7 +175,7 @@ for(const b of document.querySelectorAll("[data-tool]"))b.addEventListener("clic
 $("rotate").addEventListener("click",()=>{dir=(dir+1)%4;update();draw();});$("rotate-cell").addEventListener("click",rotateExisting);
 for(const b of document.querySelectorAll('[data-direction]'))b.addEventListener('click',()=>{dir=Number(b.dataset.direction);update();draw();});
 for(const [button,mode]of [['select-mode','select'],['draw-mode','draw']])$(button).addEventListener('click',()=>{pointerMode=mode;drag=false;down=null;update();draw();});
-$('quick-tutorial').addEventListener('click',()=>choose(0,{fresh:true}));
+$('quick-tutorial').addEventListener('click',()=>startFresh(0));
 $('guide-target').addEventListener('click',()=>{if(id!==0||state)return;cursor={x:6,y:3};inspect();draw();scrollCursor();board.focus({preventScroll:true});});
 $("undo").addEventListener("click",undo);$("redo").addEventListener("click",redo);
 $("clear").addEventListener("click",()=>{if(state)return;past.push(layout);if(past.length>HISTORY_LIMIT)past.shift();future=[];layout=starterLayout(id);log({type:"clear"});autosave();update();draw();});
@@ -183,15 +183,19 @@ $("result-close").addEventListener("click",()=>{resultDismissed=true;$("result-o
 $("run").addEventListener("click",()=>begin(true));$("step").addEventListener("click",()=>begin(false));$("reset").addEventListener("click",reset);$("edit").addEventListener("click",reset);
 $("next").addEventListener("click",()=>choose(Math.min(14,id+1)));$("speed").addEventListener("click",()=>{speed=speed===4?1:speed*2;last=0;update();});
 $("campaign").addEventListener("click",()=>showDialog("campaign-dialog"));$("help").addEventListener("click",()=>showDialog("help-dialog"));
-$("tutorial").addEventListener("click",()=>{choose(0,{fresh:true});$("help-dialog").close();});
+$("tutorial").addEventListener("click",()=>{if(startFresh(0))$("help-dialog").close();});
 for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{choose(Number(button.dataset.practiceLevel));board.focus({preventScroll:true});});
-$("fresh").addEventListener("click",()=>{
- const initial=starterLayout(id);
- const changed=Object.keys(layout).length!==Object.keys(initial).length ||
-   Object.keys(layout).some(cell=>JSON.stringify(layout[cell])!==JSON.stringify(initial[cell]));
- if(changed&&!confirm("편집한 설계를 지우고 새 도전을 시작할까요? 저장된 설계도 초기화됩니다."))return;
- choose(id,{fresh:true});
-});
+function startFresh(target){
+ const initial=starterLayout(target);
+ const plan=target===id?layout:save.entries[target]?.layout??initial;
+ const changed=Object.keys(plan).length!==Object.keys(initial).length ||
+   Object.keys(plan).some(cell=>JSON.stringify(plan[cell])!==JSON.stringify(initial[cell]));
+ const action=target===0?"기본 연습을 처음부터":"새 도전을";
+ if(changed&&!confirm(`편집한 설계를 지우고 ${action} 시작할까요? 저장된 설계도 초기화됩니다.`))return false;
+ choose(target,{fresh:true});
+ return true;
+}
+$("fresh").addEventListener("click",()=>startFresh(id));
 $("ranked").addEventListener("click",()=>choose(14,{fresh:true,ranked:true}));
 $("hint").addEventListener("click",()=>{if(mode==="ranked")return;assisted=true;log({type:"assist"});$("hint-copy").hidden=false;text("hint-copy",id===0?'분류기를 고르고 ↘ 방향(다음 열 쪽)으로 7열 4행에 설치하세요.':getLevel(id).hint);autosave();update();});
 $("place").addEventListener("click",place);for(const b of document.querySelectorAll("[data-cursor]"))b.addEventListener("click",()=>moveCursor(b.dataset.cursor));
