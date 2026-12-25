@@ -73,7 +73,7 @@ function place(){edit({...cursor,type:tool,dir});}
 function rotateExisting(){const p=layout[key(cursor)];if(p)edit({...p,dir:(p.dir+1)%4},{type:"rotate",x:p.x,y:p.y});else status("회전할 설비를 선택하세요.");}
 function undo(){if(state||!past.length)return;future.push(layout);layout=past.pop();log({type:"undo"});autosave();update();draw();status("변경 취소 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
 function redo(){if(state||!future.length)return;past.push(layout);layout=future.pop();log({type:"redo"});autosave();update();draw();status("변경 복구 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
-function reset(){if(mode==="ranked"){choose(14,{fresh:true,ranked:true});return;}pause();state=null;past=[];future=[];progress=1;log({type:"reset"});update();draw();status("같은 설비로 다시 설계합니다.");}
+function reset(){if(mode==="ranked"){if(confirmDiscard())choose(14,{fresh:true,ranked:true});return;}pause();state=null;past=[];future=[];progress=1;log({type:"reset"});update();draw();status("같은 설비로 다시 설계합니다.");}
 function advance(){
  if(!state||state.status!=="running")return;
  state=step(state);log({type:"tick"});
@@ -102,6 +102,22 @@ function initialCursor(level){
  if(level.id===0)return {x:6,y:3};
  for(let x=1;x<level.width;x++)if(validCell(level,{x,y:1}))return {x,y:1};
  return {x:1,y:1};
+}
+function rankedInProgress(){
+ return mode==="ranked" && (!state || state.status==="running");
+}
+function confirmDiscard(){
+ return !rankedInProgress() || !(past.length || future.length || state) ||
+  confirm("진행 중인 기록 도전을 끝낼까요? 도전 중인 설계와 운행은 저장되지 않습니다.");
+}
+function selectContract(target){
+ if(target===id && (!state || state.status==="running")){
+  status("현재 설계와 운행을 유지합니다.");
+  return true;
+ }
+ if(!confirmDiscard())return false;
+ choose(target);
+ return true;
 }
 function choose(nextId,{fresh=false,ranked=false,persist=true}={}){
  pause();id=nextId;const entry=fresh?null:save.entries[id];layout=entry?.layout??starterLayout(id);
@@ -165,7 +181,7 @@ function showDialog(name){pause();focusReturn=document.activeElement;if(name==="
  const list=$("level-list");list.replaceChildren();for(const level of contracts){
   const best=save.entries[level.id]?.best,b=node("button",undefined,"level-choice"+(level.id===id?" current":"")+(best?" won":""));b.type="button";b.dataset.level=String(level.id);
   b.append(node("span",level.id===0?"연습":(level.id<=12?"기존 ":"공정 ")+level.id),node("b",level.name),node("small",level.orders.length+"건 · 예산 "+level.budget+(best?" · 최고 "+best.score:"")));
-  b.addEventListener("click",()=>{choose(level.id);focusReturn=board;$(name).close();board.focus({preventScroll:true});});list.append(b);
+  b.addEventListener("click",()=>{if(!selectContract(level.id))return;focusReturn=board;$(name).close();board.focus({preventScroll:true});});list.append(b);
  }}$(name).showModal();}
 function setZoom(value){
  zoom=Math.max(1,Math.min(3,value));$("board-stage").style.width=viewport.clientWidth*zoom+"px";text("zoom-label",Math.round(zoom*100)+"%");
@@ -201,25 +217,30 @@ $("run").addEventListener("click",()=>begin(true));$("step").addEventListener("c
 $("next").addEventListener("click",()=>choose(Math.min(14,id+1)));$("speed").addEventListener("click",()=>{speed=speed===4?1:speed*2;last=0;update();});
 $("campaign").addEventListener("click",()=>showDialog("campaign-dialog"));$("help").addEventListener("click",()=>showDialog("help-dialog"));
 $("tutorial").addEventListener("click",()=>{if(startFresh(0))$("help-dialog").close();});
-for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{choose(Number(button.dataset.practiceLevel));board.focus({preventScroll:true});});
+for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{if(!selectContract(Number(button.dataset.practiceLevel)))return;board.focus({preventScroll:true});});
 function startFresh(target){
  const initial=starterLayout(target);
  const plan=target===id&&mode!=="ranked"?layout:save.entries[target]?.layout??initial;
  const changed=Object.keys(plan).length!==Object.keys(initial).length ||
    Object.keys(plan).some(cell=>JSON.stringify(plan[cell])!==JSON.stringify(initial[cell]));
  const action=target===0?"기본 연습을 처음부터":mode==="ranked"?"일반 도전을 처음부터":"새 도전을";
- if(changed&&!confirm(`편집한 설계를 지우고 ${action} 시작할까요? 저장된 설계도 초기화됩니다.`))return false;
+ const warning=changed?`편집한 설계를 지우고 ${action} 시작할까요? 저장된 일반 설계도 초기화됩니다.`:"";
+ if(warning ? !confirm(warning+(rankedInProgress()?" 진행 중인 기록 도전도 사라집니다.":"")) : !confirmDiscard())return false;
  choose(target,{fresh:true});
  return true;
 }
 $("fresh").addEventListener("click",()=>startFresh(id));
-$("ranked").addEventListener("click",()=>choose(14,{fresh:true,ranked:true}));
+$("ranked").addEventListener("click",()=>{
+ if(rankedInProgress()){status("진행 중인 기록 도전을 유지합니다.");return;}
+ choose(14,{fresh:true,ranked:true});
+});
 $("hint").addEventListener("click",()=>{if(mode==="ranked")return;assisted=true;log({type:"assist"});$("hint-copy").hidden=false;text("hint-copy",id===0?'분류기를 고르고 ↘ 방향(다음 열 쪽)으로 7열 4행에 설치하세요.':getLevel(id).hint);autosave();update();});
 $("place").addEventListener("click",place);for(const b of document.querySelectorAll("[data-cursor]"))b.addEventListener("click",()=>moveCursor(b.dataset.cursor));
 $("fit").addEventListener("click",()=>setZoom(1));$("zoom-in").addEventListener("click",()=>setZoom(zoom+.5));$("zoom-out").addEventListener("click",()=>setZoom(zoom-.5));
 $("pan").addEventListener("click",()=>{pan=!pan;$("pan").setAttribute("aria-pressed",String(pan));board.classList.toggle("panning",pan);});
 globalThis.addEventListener("resize",()=>setZoom(zoom));
 $("restore").addEventListener("click",()=>withDesignLock(()=>{
+ if(!confirmDiscard())return;
  const restored=designs.read();
  if(!restored){status("복원할 저장이 없습니다.");return;}
  $("save-warning").hidden=true;save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");
