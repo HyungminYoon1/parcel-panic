@@ -121,3 +121,16 @@ test("save validates bounded shapes and rejects fake best wins while retaining o
  const over=editLayout(14,layout(14),{x:1,y:2,type:"belt",dir:0}),saved=decodeSave(JSON.stringify(saveLayout(emptySave(),14,over,false)));
  assert.ok(saved);assert.throws(()=>createRun(14,saved.entries[14].layout),/예산/);
 });
+
+test("a ranked win updates the best without replacing the normal design or current contract",()=>{
+ const {input}=actualReplay(14,"ranked");
+ const draft=editLayout(14,starterLayout(14),{x:2,y:1,type:"belt",dir:1});
+ const save=saveLayout(saveLayout(emptySave(),14,draft,true),13,starterLayout(13),false);
+ const won=decodeSave(JSON.stringify(recordCompletion(save,input)));
+ assert.equal(won.current,13);
+ assert.deepEqual(won.entries[14].layout,draft);
+ assert.equal(won.entries[14].assisted,true);
+ assert.ok(won.entries[14].best.score>0);
+ assert.equal(completedCount(won),1);
+ assert.equal(save.entries[14].best,undefined);
+});

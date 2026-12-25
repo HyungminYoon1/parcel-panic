@@ -37,7 +37,7 @@ export function openDesigns(device){
    if(!data||!known)return {ok:false};
    if(raw!==baseline && (raw===null ||
        JSON.stringify(data.entries[id])!==JSON.stringify(known.entries[id])))return {ok:false,conflict:true};
-   const next=saveLayout(win?recordCompletion(data,win):data,id,layout,assisted);
+   const next=win?recordCompletion(data,win):saveLayout(data,id,layout,assisted);
    if(!persistSave(next,device))return {ok:false};
    known=next;
    baseline=JSON.stringify(next);

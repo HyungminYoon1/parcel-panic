@@ -30,7 +30,9 @@ export function saveLayout(save,id,layout,assisted){
 export function recordCompletion(save,replay){
  const result=replayInputs(replay);
  if(result.assisted||replay.levelId===0||result.state?.status!=="won")return save;
- const next=saveLayout(save,replay.levelId,result.layout,false),entry=next.entries[replay.levelId];
+ const next=replay.mode==="ranked"?structuredClone(save):saveLayout(save,replay.levelId,result.layout,false);
+ // Ranked challenges always begin with an empty layout and never change the resume slot.
+ const entry=next.entries[replay.levelId]??={layout:{},assisted:false};
  if(!entry.best||result.summary.score>entry.best.score)entry.best={layout:structuredClone(result.layout),score:result.summary.score};
  return next;
 }

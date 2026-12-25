@@ -1,5 +1,5 @@
 import {contracts,getLevel} from "./levels.js";
-import {starterLayout,editLayout,createRun,step,report,layoutCost,key,HISTORY_LIMIT} from "./model.js";
+import {starterLayout,editLayout,createRun,step,report,layoutCost,key,validCell,HISTORY_LIMIT} from "./model.js";
 import {paint,cellAt,iso} from "./render.js";
 import {newReplay,appendAction,exportReplay,RUN_LIMIT} from "./replay.js";
 import {emptySave,saveLayout,recordCompletion,completedCount} from "./save-model.js";
@@ -34,8 +34,14 @@ function withDesignLock(action){
 }
 let revision=0;
 function autosave(win){
+ // A ranked board is temporary. Only a verified win updates the best.
+ if(mode==="ranked"&&!win){
+  revision++;
+  text("save-status","기록 도전 중 · 일반 설계 유지 · 도전 중인 설계는 저장되지 않습니다");
+  return;
+ }
  const current=++revision,contract=id,plan=layout,helped=assisted;
- save=saveLayout(win?recordCompletion(save,win):save,id,layout,assisted);
+ save=win?recordCompletion(save,win):saveLayout(save,id,layout,assisted);
  text("save-status","저장 중…");
  withDesignLock(()=>{
   const result=designs.save(contract,plan,helped,win);
@@ -48,7 +54,8 @@ function autosave(win){
   if(revision===current){
    const changed=save.entries[id]?.best?.score!==result.save.entries[id]?.best?.score||completedCount(save)!==completedCount(result.save);
    save=result.save;
-   text("save-status",synced?"기기에 저장됨":"기기에 저장됨 · 갤러리 동기화 실패");
+   const message=win?.mode==="ranked"?"최고 기록 확인 완료 · 일반 설계 유지":"기기에 저장됨";
+   text("save-status",message+(synced?"":" · 갤러리 동기화 실패"));
    if(changed)update();
   }
  });
@@ -91,20 +98,29 @@ function animate(time){
  progress=matchMedia("(prefers-reduced-motion: reduce)").matches?1:Math.min(1,(time-last)/interval);
  draw(time/20);if(running)frame=requestAnimationFrame(animate);
 }
+function initialCursor(level){
+ if(level.id===0)return {x:6,y:3};
+ for(let x=1;x<level.width;x++)if(validCell(level,{x,y:1}))return {x,y:1};
+ return {x:1,y:1};
+}
 function choose(nextId,{fresh=false,ranked=false,persist=true}={}){
  pause();id=nextId;const entry=fresh?null:save.entries[id];layout=entry?.layout??starterLayout(id);
  assisted=entry?.assisted??id===0;mode=ranked?"ranked":"independent";
- state=null;resultDismissed=false;past=[];future=[];starts=0;tool="belt";pointerMode='select';cursor=id===0?{x:6,y:3}:{x:1,y:1};dir=getLevel(id).sources[0].dir;
+ state=null;resultDismissed=false;past=[];future=[];starts=0;tool="belt";pointerMode='select';cursor=initialCursor(getLevel(id));dir=getLevel(id).sources[0].dir;
  capture=newReplay(id,layout,mode,assisted);$("hint-copy").hidden=true;
  if(persist)autosave();update();setZoom(1);draw();
  status(ranked?"최종 계약 · 빈 설계에서 기록 시작":entry?"저장된 설계 복원":id===0?'분류기를 선택하고 ↘ 방향으로 7열 4행에 설치하세요.':getLevel(id).brief);
 }
 function inspect(){
  const level=getLevel(id),machine=layout[key(cursor)],source=level.sources.find(p=>key(p)===key(cursor)),exit=level.exits.find(p=>key(p)===key(cursor)),station=level.stations?.find(p=>key(p)===key(cursor));
+ const blocked=level.blocked.some(p=>key(p)===key(cursor));
+ $("place").disabled=Boolean(state)||!validCell(level,cursor);
  text("cursor-label",(cursor.x+1)+"열 / "+(cursor.y+1)+"행");board.dataset.cursorX=String(cursor.x);board.dataset.cursorY=String(cursor.y);
- text("inspect-title",source?"투입 "+source.id:exit?"출고 "+exit.color:station?stageName[station.stage]+" · "+station.duration+"박자":machine?({belt:"벨트",buffer:"버퍼",sorter:"분류기",processor:"처리기",gate:"공정 분기"}[machine.type]):"빈 칸");
+ text("inspect-title",blocked?"막힌 칸":source?"투입 "+source.id:exit?"출고 "+exit.color:station?stageName[station.stage]+" · "+station.duration+"박자":machine?({belt:"벨트",buffer:"버퍼",sorter:"분류기",processor:"처리기",gate:"공정 분기"}[machine.type]):"빈 칸");
  const copy={belt:"1개 운반",buffer:"3개 보관 · 먼저 도착한 1개 출발",sorter:"R 직진 · B 우회전 · G 좌회전",processor:"표시된 공정을 순서대로 처리",gate:"다음 공정이 수선이면 우회전 · 나머지 직진"};
- text("inspect-copy",source?level.orders.filter(o=>o.source===source.id).length+"개 주문":exit?exit.color+"만 출고":station?"처리기 설치 · "+(machine?copy[machine.type]:"현재 미설치"):machine?copy[machine.type]+" "+VISUAL_DIRECTIONS[machine.dir]+" "+DIRECTION_NAMES[machine.dir]:"설비 선택 → 설치");
+ text("inspect-copy",blocked?"설비를 놓을 수 없습니다. 다른 칸을 선택하세요.":source?level.orders.filter(o=>o.source===source.id).length+"개 주문":exit?exit.color+"만 출고":station?"처리기 설치 · "+(machine?copy[machine.type]:"현재 미설치"):machine?copy[machine.type]+" "+VISUAL_DIRECTIONS[machine.dir]+" "+DIRECTION_NAMES[machine.dir]:"설비 선택 → 설치");
+ const progress=state?state.delivered.length+"개 출고, "+state.tick+"박자":layoutCost(layout)+"원 설비";
+ board.setAttribute("aria-label",level.name+". "+progress+". 선택 "+(cursor.x+1)+"열 "+(cursor.y+1)+"행. "+$("inspect-title").textContent+". 방향키 이동, Space 설치, R 방향, E 기존 설비 회전.");
  refreshGuide();
 }
 function refreshGuide(){text('goal-copy',objective(getLevel(id)));$('guided-tutorial').hidden=id!==0;$('quick-tutorial').hidden=id===0;if(id===0){const g=tutorialStep(layout,state,tool,dir,cursor);text('guide-step',g.index+' / 4');text('guide-title',g.title);text('guide-copy',g.copy);$('guide-target').hidden=Boolean(state);}}
@@ -118,10 +134,11 @@ function update(){
  text("run",running?"Ⅱ 정지":state?"▶ 재개":"▶ 가동");text("direction",VISUAL_DIRECTIONS[dir]);text("speed",speed+"×");
  $('select-mode').setAttribute('aria-pressed',String(pointerMode==='select'));$('draw-mode').setAttribute('aria-pressed',String(pointerMode==='draw'));board.classList.toggle('selecting',pointerMode==='select');text('mode-label',pointerMode==='select'?'칸 선택 후 설치':'마우스 클릭·드래그로 연속 설치');text('place',tool==='erase'?'철거':'설치');
  for(const b of document.querySelectorAll('[data-direction]')){b.setAttribute('aria-pressed',String(Number(b.dataset.direction)===dir));b.disabled=Boolean(state);}
+ text("fresh",mode==="ranked"?"일반 도전 새로 시작":"새 도전");
  text("reset",mode==="ranked"?"새 기록":"리셋");text("edit",mode==="ranked"?"새 기록":"설계 수정");document.body.dataset.mode=mode;
  $("run").disabled=(!state&&cost>level.budget)||Boolean(state&&state.status!=="running");$("step").disabled=$("run").disabled;
  $("undo").disabled=Boolean(state)||!past.length;$("redo").disabled=Boolean(state)||!future.length;
- for(const name of ["clear","place","rotate-cell"])$(name).disabled=Boolean(state);
+ for(const name of ["clear","rotate-cell"])$(name).disabled=Boolean(state);
  document.querySelectorAll("[data-tool]").forEach(b=>{b.disabled=Boolean(state);b.hidden=["processor","gate"].includes(b.dataset.tool)&&!level.stations;b.setAttribute("aria-pressed",String(tool===b.dataset.tool));});
  $("hint").disabled=mode==="ranked";$("ranked").hidden=!level.rankedCandidate;
  $("export").disabled=!capture||!state;$("result-export").disabled=$("export").disabled;$("capture-status").hidden=Boolean(capture);
@@ -135,7 +152,7 @@ function update(){
  text("maintenance",level.maintenance.length?level.maintenance.map(m=>(m.x+1)+"열 "+(m.y+1)+"행 · "+m.start+"–"+m.end+"박자 정지").join(" / "):"정비 없음");
  text("source-queues","투입 대기 · "+level.sources.map(source=>source.id+" "+(summary?.queues.find(q=>q.id===source.id)?.waiting??0)+"개").join(" / "));
  text("stations",level.stations?.map(s=>stageName[s.stage]+" "+(s.x+1)+"열 "+(s.y+1)+"행 · "+s.duration+"박자").join(" / ")??"");
- inspect();board.setAttribute("aria-label",level.name+". "+(state?summary.delivered+"개 출고, "+state.tick+"박자":cost+"원 설비")+". 선택 "+(cursor.x+1)+"열 "+(cursor.y+1)+"행. 방향키 이동, Space 설치, R 방향, E 기존 설비 회전.");
+ inspect();
  const finished=state&&state.status!=="running";$("result-overlay").hidden=!finished||resultDismissed;
  if(finished){
   text("result-kicker",assisted?"연습 결과":mode==="ranked"?"최상위 완료":"독립 도전");text("result-title",summary.won?"출고 완료":"계약 실패");text("result-copy",summary.won?"":state.reason+' '+recovery(state.failure));
@@ -187,10 +204,10 @@ $("tutorial").addEventListener("click",()=>{if(startFresh(0))$("help-dialog").cl
 for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{choose(Number(button.dataset.practiceLevel));board.focus({preventScroll:true});});
 function startFresh(target){
  const initial=starterLayout(target);
- const plan=target===id?layout:save.entries[target]?.layout??initial;
+ const plan=target===id&&mode!=="ranked"?layout:save.entries[target]?.layout??initial;
  const changed=Object.keys(plan).length!==Object.keys(initial).length ||
    Object.keys(plan).some(cell=>JSON.stringify(plan[cell])!==JSON.stringify(initial[cell]));
- const action=target===0?"기본 연습을 처음부터":"새 도전을";
+ const action=target===0?"기본 연습을 처음부터":mode==="ranked"?"일반 도전을 처음부터":"새 도전을";
  if(changed&&!confirm(`편집한 설계를 지우고 ${action} 시작할까요? 저장된 설계도 초기화됩니다.`))return false;
  choose(target,{fresh:true});
  return true;
@@ -231,7 +248,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause("일시정지");});globalThis.addEventListener("blur",()=>pause());
 globalThis.addEventListener("pagehide",()=>{running=false;cancelAnimationFrame(frame);drag=false;down=null;});
-if(id===0)cursor={x:6,y:3};
+cursor=initialCursor(getLevel(id));
 if (!designs.readable) {
   $("save-warning").hidden = false;
   text("save-status","저장 기록을 읽을 수 없습니다. 설계는 이 탭에서만 유지됩니다. 저장 권한을 확인하세요.");
