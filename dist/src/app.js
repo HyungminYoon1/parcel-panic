@@ -177,7 +177,7 @@ function update(){
   $("next").hidden=!summary.won||id===14;
  }
 }
-function showDialog(name){pause();focusReturn=document.activeElement;if(name==="campaign-dialog"){
+function showDialog(name,opener=document.activeElement){pause();focusReturn=opener;if(name==="campaign-dialog"){
  const list=$("level-list");list.replaceChildren();for(const level of contracts){
   const best=save.entries[level.id]?.best,b=node("button",undefined,"level-choice"+(level.id===id?" current":"")+(best?" won":""));b.type="button";b.dataset.level=String(level.id);
   b.append(node("span",level.id===0?"연습":(level.id<=12?"기존 ":"공정 ")+level.id),node("b",level.name),node("small",level.orders.length+"건 · 예산 "+level.budget+(best?" · 최고 "+best.score:"")));
@@ -215,7 +215,7 @@ $("clear").addEventListener("click",()=>{if(state)return;past.push(layout);if(pa
 $("result-close").addEventListener("click",()=>{resultDismissed=true;$("result-overlay").hidden=true;board.focus({preventScroll:true});});
 $("run").addEventListener("click",()=>begin(true));$("step").addEventListener("click",()=>begin(false));$("reset").addEventListener("click",reset);$("edit").addEventListener("click",reset);
 $("next").addEventListener("click",()=>choose(Math.min(14,id+1)));$("speed").addEventListener("click",()=>{speed=speed===4?1:speed*2;last=0;update();});
-$("campaign").addEventListener("click",()=>showDialog("campaign-dialog"));$("help").addEventListener("click",()=>showDialog("help-dialog"));
+$("campaign").addEventListener("click",event=>showDialog("campaign-dialog",event.currentTarget));$("help").addEventListener("click",event=>showDialog("help-dialog",event.currentTarget));
 $("tutorial").addEventListener("click",()=>{if(startFresh(0))$("help-dialog").close();});
 for(const button of document.querySelectorAll("[data-practice-level]"))button.addEventListener("click",()=>{if(!selectContract(Number(button.dataset.practiceLevel)))return;board.focus({preventScroll:true});});
 function startFresh(target){
