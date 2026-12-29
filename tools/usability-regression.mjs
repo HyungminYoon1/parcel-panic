@@ -2,6 +2,29 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async J03(page) {
+    const key = "parcel-panic-save-v2";
+    await page.click('[data-tool="sorter"]');
+    await page.click("#place");
+    await page.waitForFunction(k => !!localStorage.getItem(k), key);
+    await page.click(".save-tools summary");
+    // Change the underlying snapshot during confirmation without a timing race.
+    const updated = await page.evaluate(k => {
+      const raw = localStorage.getItem(k) + " ";
+      window.confirm = () => {
+        localStorage.setItem(k, raw);
+        window.confirm = () => true;
+        return true;
+      };
+      return raw;
+    }, key);
+    const clear = page.locator("#delete-save");
+    await clear.click();
+    await page.waitForFunction(k => localStorage.getItem(k) === null || /삭제를 (취소|중단)/.test(document.body.innerText), key);
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), key), updated);
+    await clear.click();
+    await page.waitForFunction(k => localStorage.getItem(k) === null, key);
+  },
   async I06(page) {
     await page.click("#campaign");
     await page.click('[data-level="14"]');

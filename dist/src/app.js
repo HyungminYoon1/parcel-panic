@@ -3,7 +3,7 @@ import {starterLayout,editLayout,createRun,step,report,layoutCost,key,validCell,
 import {paint,cellAt,iso} from "./render.js";
 import {newReplay,appendAction,exportReplay,RUN_LIMIT} from "./replay.js";
 import {emptySave,saveLayout,recordCompletion,completedCount} from "./save-model.js";
-import {openDesigns,SAVE_KEY,clearSave} from "./storage.js";
+import {openDesigns,SAVE_KEY,clearSave,saveSnapshot} from "./storage.js";
 import {syncProgress,clearProgress} from "./progress.js";
 import {rankingDefinition,MAX_ACTIONS,MAX_PAYLOAD_BYTES} from "./ranked.js";
 import {mountRanking} from "./ranking-client.js";
@@ -245,9 +245,18 @@ $("restore").addEventListener("click",()=>withDesignLock(()=>{
  if(!restored){status("복원할 저장이 없습니다.");return;}
  $("save-warning").hidden=true;save=restored;choose(save.current,{persist:false});text("save-status","설계 복원됨 · 운행 정지");
 }));
-$("delete-save").addEventListener("click",()=>{
- pause();if(!confirm("이 게임의 설계와 독립 기록을 삭제할까요?"))return;
- withDesignLock(()=>{
+$("delete-save").addEventListener("click",async()=>{
+  pause();
+  let before;
+  try{before=saveSnapshot();}
+  catch{status("저장소에 접근할 수 없어 삭제하지 못했습니다.");return;}
+  if(!confirm("이 게임의 설계와 독립 기록을 삭제할까요?"))return;
+  await new Promise(resolve=>setTimeout(resolve,0));
+  withDesignLock(()=>{
+    if(saveSnapshot()!==before){
+      text("save-status","설계가 바뀌어 삭제를 취소했습니다. 설계 복원 후 확인하세요.");
+      return;
+    }
   if(!clearSave()){status("저장소에 접근할 수 없어 삭제하지 못했습니다.");return;}
   designs.read();
   $("save-warning").hidden=true;const shared=clearProgress();save=emptySave();choose(0,{fresh:true,persist:false});text("save-status",shared?"저장 삭제됨":"설계 삭제됨 · 갤러리 요약 삭제 실패");

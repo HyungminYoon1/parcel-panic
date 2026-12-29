@@ -1,6 +1,7 @@
 import {decodeSave,emptySave,saveLayout,recordCompletion,SAVE_LIMIT} from "./save-model.js";
 export const SAVE_KEY="parcel-panic-save-v2";
 // The only private-payload browser storage boundary. Never enumerate the origin.
+export function saveSnapshot(device){return (device??localStorage).getItem(SAVE_KEY);}
 export function loadSave(device){try{return decodeSave((device??localStorage).getItem(SAVE_KEY));}catch{return null;}}
 export function persistSave(save,device){
  try{
@@ -16,7 +17,7 @@ export function clearSave(){try{localStorage.removeItem(SAVE_KEY);return localSt
 export function openDesigns(device){
  let baseline,known;
  function snapshot(){
-  const raw=(device??localStorage).getItem(SAVE_KEY);
+  const raw=saveSnapshot(device);
   if(raw===baseline&&known)return {raw,data:known};
   const data=raw===null?emptySave():decodeSave(raw);
   return {raw,data};
