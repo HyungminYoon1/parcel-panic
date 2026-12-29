@@ -73,7 +73,7 @@ function place(){edit({...cursor,type:tool,dir});}
 function rotateExisting(){const p=layout[key(cursor)];if(p)edit({...p,dir:(p.dir+1)%4},{type:"rotate",x:p.x,y:p.y});else status("회전할 설비를 선택하세요.");}
 function undo(){if(state||!past.length)return;future.push(layout);layout=past.pop();log({type:"undo"});autosave();update();draw();status("변경 취소 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
 function redo(){if(state||!future.length)return;past.push(layout);layout=future.pop();log({type:"redo"});autosave();update();draw();status("변경 복구 · "+(cursor.x+1)+"열 "+(cursor.y+1)+"행 선택");}
-function reset(){if(mode==="ranked"){if(confirmDiscard())choose(14,{fresh:true,ranked:true});return;}pause();state=null;past=[];future=[];progress=1;log({type:"reset"});update();draw();status("같은 설비로 다시 설계합니다.");}
+function reset(){if(mode==="ranked"){if(confirmDiscard())choose(14,{fresh:true,ranked:true});return;}pause();state=null;progress=1;log({type:"reset"});update();draw();status("같은 설비로 다시 설계합니다.");}
 function advance(){
  if(!state||state.status!=="running")return;
  state=step(state);log({type:"tick"});

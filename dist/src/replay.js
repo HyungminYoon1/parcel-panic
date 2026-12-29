@@ -34,7 +34,7 @@ export function replayInputs(input){
    case "clear": if(state)throw new TypeError("Cannot clear a run");past.push(layout);if(past.length>HISTORY_LIMIT)past.shift();future=[];layout=starterLayout(input.levelId);break;
    case "start": if(state||++runs>RUN_LIMIT)throw new TypeError("Run limit");state=createRun(input.levelId,layout);break;
    case "tick": if(!state||state.status!=="running")throw new TypeError("Invalid tick");state=step(state);break;
-   case "reset": state=null;past=[];future=[];break;
+   case "reset": state=null;break;
    case "assist": if(input.mode==="ranked")throw new TypeError("Ranked assistance");assisted=true;break;
    default: throw new TypeError("Unknown action");
   }

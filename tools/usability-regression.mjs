@@ -2,6 +2,23 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async K16(page) {
+    await page.click('[data-tool="sorter"]');
+    await page.click('[data-direction="0"]');
+    await page.click("#place");
+    const cost = await page.innerText("#budget");
+    assert.ok(await page.isEnabled("#undo"));
+    await page.click("#step");
+    await page.click("#reset");
+    assert.ok(await page.isEnabled("#undo"));
+    await page.click("#undo");
+    assert.notEqual(await page.innerText("#budget"),cost);
+    await page.click("#redo");
+    assert.equal(await page.innerText("#budget"),cost);
+    await page.click("#step");
+    const [file] = await Promise.all([page.waitForEvent("download"),page.click("#export")]);
+    assert.equal(await file.failure(),null);
+  },
   async J03(page) {
     const key = "parcel-panic-save-v2";
     await page.click('[data-tool="sorter"]');
