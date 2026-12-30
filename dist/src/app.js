@@ -4,7 +4,7 @@ import {paint,cellAt,iso} from "./render.js";
 import {newReplay,appendAction,exportReplay,RUN_LIMIT} from "./replay.js";
 import {emptySave,saveLayout,recordCompletion,completedCount} from "./save-model.js";
 import {openDesigns,SAVE_KEY,clearSave,saveSnapshot} from "./storage.js";
-import {syncProgress,clearProgress} from "./progress.js";
+import {withProgressLock,syncProgress,clearProgress} from "./progress.js";
 import {rankingDefinition,MAX_ACTIONS,MAX_PAYLOAD_BYTES} from "./ranked.js";
 import {mountRanking} from "./ranking-client.js";
 import {objective,tutorialStep,recovery,VISUAL_DIRECTIONS,DIRECTION_NAMES} from './instructions.js';
@@ -27,7 +27,7 @@ function log(action){
 function withDesignLock(action){
  const locks=globalThis.navigator?.locks;
  if(!locks)return action();
- return locks.request(SAVE_KEY,action).catch(()=>{
+ return locks.request(SAVE_KEY,()=>withProgressLock(action)).catch(()=>{
    $("save-warning").hidden=false;
    text("save-status","저장 불가 · 이 화면에서만 유지");
  });
